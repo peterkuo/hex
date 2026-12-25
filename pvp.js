@@ -86,7 +86,7 @@ const BoardPvP = (() => {
     let ws = null;
     let pc = null;
     let dc = null;
-    let remotePeerId = role === 'guest' ? hostId : null;
+    let remotePeerId = role === 'host' ? null : hostId;
     let closed = false;
     let connected = false;
     let heartbeatTimer = null;
@@ -385,7 +385,7 @@ const BoardPvP = (() => {
           }
         } else if (msg.type === 'OFFER' && role === 'host') {
           handleHostOffer(msg['src'], msg.payload);
-        } else if (msg.type === 'ANSWER' && role === 'guest') {
+        } else if (msg.type === 'ANSWER' && role !== 'host') {
           handleGuestAnswer(msg.payload);
         } else if (msg.type === 'CANDIDATE') {
           handleCandidate(msg['src'], msg.payload);
@@ -504,6 +504,7 @@ const BoardPvP = (() => {
     normalizeRules,
     canUseAssist,
     assistCapToEvalOptions,
+    openSession,
     createRoom: (gameFamily, roomCode, cb) => openSession('host', gameFamily, roomCode, cb),
     joinRoom: (gameFamily, roomCode, cb) => openSession('guest', gameFamily, roomCode, cb)
   };

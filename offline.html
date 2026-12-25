@@ -6,6 +6,9 @@
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f4f1e8">
   <meta name="description" content="Hex — a calm, minimal offline strategy board game with 7x7, 9x9, and 11x11 boards, Pie Rule swap, 6-level MCTS+RAVE AI, study mode, endgame setup, and P2P online play.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Hex">
+  <meta property="og:description" content="Hex — a calm, minimal offline strategy board game with 7x7, 9x9, and 11x11 boards, Pie Rule swap, 6-level MCTS+RAVE AI, study mode, endgame setup, and P2P online play.">
   <title>Hex</title>
   <meta name="robots" content="noindex">
   <style>
@@ -14,10 +17,12 @@
   --surface: #fbf9f3;
   --surface-alt: #ece7da;
   --ink: #2c2a26;
-  --muted: #6c675d;
+  --muted: #5b564d;
   --accent: #38574a;
+  --accent-hover: #2d473c;
   --accent-ink: #ffffff;
-  --border: #d7d0c0;
+  --line: #d7d0c0;
+  --border: var(--line);
   --danger: #a83c32;
   --red: #c04637;
   --red-light: #e28275;
@@ -28,16 +33,20 @@
   --board-stroke: #c4bba8;
   --win-gold: #d9a326;
   --radius: 10px;
+  --tap-min: 44px;
   --top-gap: 10px;
+  --shadow-soft: 0 2px 12px rgba(44, 42, 38, 0.05);
 }
 
 body[data-theme="sage"] {
   --bg: #e7ede8;
   --surface: #f2f6f3;
   --surface-alt: #dae3dc;
+  --line: #b7c6ba;
+  --muted: #4c5750;
   --board-cell: #eef3ef;
   --board-cell-hover: #d8e3da;
-  --board-stroke: #aebeb2;
+  --board-stroke: #a5b7a9;
 }
 
 * {
@@ -117,13 +126,20 @@ select, button, input[type="text"], input[type="search"], textarea {
 
 .top-controls select,
 .top-controls button {
-  height: 36px;
+  min-height: var(--tap-min);
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: 8px;
   padding: 0 10px;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.top-controls select:hover,
+.top-controls button:hover {
+  background: var(--surface-alt);
+  border-color: var(--board-stroke);
 }
 
 #language {
@@ -131,12 +147,53 @@ select, button, input[type="text"], input[type="search"], textarea {
 }
 
 #quickShareBtn, #help {
-  width: 36px;
+  width: var(--tap-min);
+  height: var(--tap-min);
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+a:focus-visible,
+.hex-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.error-banner {
+  background: #f9ebe8;
+  border: 1px solid #d9a29b;
+  color: #5c221c;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+}
+
+.error-banner[hidden] {
+  display: none;
+}
+
+.error-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .pvp-badge {
@@ -160,12 +217,13 @@ select, button, input[type="text"], input[type="search"], textarea {
 .board-stage {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 10px;
+  border-radius: calc(var(--radius) + 2px);
+  padding: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
+  box-shadow: var(--shadow-soft);
 }
 
 .board-wrap {
@@ -203,6 +261,21 @@ select, button, input[type="text"], input[type="search"], textarea {
   stroke-width: 2.6;
 }
 
+.hex-cell:focus-visible {
+  outline: none;
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  fill: var(--board-cell-hover);
+}
+
+.win-link {
+  fill: none;
+  stroke: var(--win-gold);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.78;
+}
+
 .side-panel {
   display: flex;
   flex-direction: column;
@@ -215,11 +288,13 @@ select, button, input[type="text"], input[type="search"], textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 9px 12px;
+  min-height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+  box-shadow: var(--shadow-soft);
 }
 
 #statusText {
@@ -241,19 +316,35 @@ select, button, input[type="text"], input[type="search"], textarea {
 }
 
 .mini-pill, .pill-btn {
+  min-height: var(--tap-min);
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 6px 12px;
   font-size: 0.82rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.mini-pill:hover, .pill-btn:hover {
+  background: var(--surface-alt);
+  border-color: var(--board-stroke);
 }
 
 .accent-pill, .primary-btn {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);
+}
+
+.accent-pill:hover, .primary-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .danger-btn {
@@ -307,6 +398,16 @@ select, button, input[type="text"], input[type="search"], textarea {
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 5px;
+  box-shadow: var(--shadow-soft);
+}
+
+.move-log:empty::before {
+  content: attr(data-empty);
+  color: var(--muted);
+  font-size: 0.82rem;
+  width: 100%;
+  text-align: center;
+  padding: 20px 6px;
 }
 
 .move-chip {
@@ -353,7 +454,7 @@ select, button, input[type="text"], input[type="search"], textarea {
 
 .action-bar button, .eval-mini-sel {
   min-width: 0;
-  min-height: 42px;
+  min-height: var(--tap-min);
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: 8px;
@@ -364,7 +465,14 @@ select, button, input[type="text"], input[type="search"], textarea {
   gap: 5px;
   cursor: pointer;
   font-size: 0.88rem;
+  font-weight: 500;
   white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.action-bar button:hover:not(:disabled), .eval-mini-sel:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--board-stroke);
 }
 
 .action-bar button:disabled {
@@ -410,7 +518,7 @@ select, button, input[type="text"], input[type="search"], textarea {
 
 .study-controls button {
   min-width: 0;
-  min-height: 38px;
+  min-height: var(--tap-min);
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 7px;
@@ -421,6 +529,11 @@ select, button, input[type="text"], input[type="search"], textarea {
   justify-content: center;
   font-size: 0.74rem;
   cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.study-controls button:hover {
+  background: var(--surface-alt);
 }
 
 dialog {
@@ -437,6 +550,7 @@ dialog {
 
 dialog::backdrop {
   background: rgba(30, 28, 24, 0.42);
+  backdrop-filter: blur(2px);
 }
 
 .dialog-head {
@@ -452,14 +566,19 @@ dialog::backdrop {
 }
 
 .icon-close {
-  width: 32px;
-  height: 32px;
+  width: var(--tap-min);
+  height: var(--tap-min);
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg);
   cursor: pointer;
-  font-size: 1.1rem;
+  font-size: 1.2rem;
   line-height: 1;
+  transition: background-color 0.14s ease;
+}
+
+.icon-close:hover {
+  background: var(--surface-alt);
 }
 
 .menu-list, .study-lib-list {
@@ -470,6 +589,7 @@ dialog::backdrop {
 
 .menu-item, .study-card {
   text-align: left;
+  min-height: var(--tap-min);
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 10px;
@@ -478,6 +598,12 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.menu-item:hover, .study-card:hover {
+  background: var(--surface-alt);
+  border-color: var(--board-stroke);
 }
 
 .menu-item span, .study-card span {
@@ -546,21 +672,34 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-height: var(--tap-min);
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 8px;
-  padding: 7px 12px;
+  padding: 7px 13px;
   font-size: 0.86rem;
+  font-weight: 500;
   cursor: pointer;
   text-decoration: none;
   color: var(--ink);
   white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.small-btn:hover {
+  background: var(--surface-alt);
+  border-color: var(--board-stroke);
 }
 
 .small-btn.primary-btn {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);
+}
+
+.small-btn.primary-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .small-btn.danger-btn {
@@ -614,6 +753,16 @@ textarea {
   padding: 7px 10px;
 }
 
+.help-shortcuts {
+  font-size: 0.82rem;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin: 0;
+}
+
 .help-foot {
   margin-top: 14px;
   padding-top: 10px;
@@ -635,17 +784,30 @@ textarea {
 
 .app-toast {
   margin: 0;
-  padding: 7px 12px;
+  padding: 8px 14px;
+  max-width: calc(100vw - 24px);
   border: 1px solid var(--accent);
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-ink);
   font-size: 0.84rem;
+  font-weight: 500;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
   position: fixed;
   inset: auto;
   top: 14px;
   right: 14px;
   z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.app-toast:popover-open,
+.app-toast.is-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 @media (max-width: 860px) {
@@ -660,14 +822,36 @@ textarea {
     max-height: 112px;
     min-height: 60px;
   }
+  .move-log:empty::before {
+    padding: 12px 6px;
+  }
+  .top-controls {
+    width: 100%;
+    justify-content: flex-start;
+  }
   #language {
-    min-width: 7.4rem;
+    min-width: 6.8rem;
+    flex: 1 1 auto;
+    max-width: 140px;
+  }
+  #levelSelect {
+    flex: 1 1 auto;
+    max-width: 145px;
   }
   .top-controls select,
   .top-controls button {
-    height: 34px;
+    min-height: var(--tap-min);
     padding: 0 8px;
     font-size: 0.84rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 </style>
@@ -695,6 +879,15 @@ textarea {
       </div>
     </header>
 
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span id="errorBannerMsg" data-text="errorBannerText">Something unexpected happened. Your game can still be recovered safely.</span>
+      <div class="error-banner-actions">
+        <button id="errorResetBtn" type="button" class="small-btn" data-text="errorReset">Reset settings</button>
+        <button id="errorReloadBtn" type="button" class="small-btn primary-btn" data-text="errorReload">Reload</button>
+        <button id="errorCloseBtn" type="button" class="icon-close" aria-label="Dismiss">×</button>
+      </div>
+    </div>
+
     <div class="workspace">
       <section class="board-stage" aria-label="Hex Board">
         <div id="boardWrap" class="board-wrap">
@@ -709,6 +902,7 @@ textarea {
             <button id="pieSwapBtn" type="button" class="mini-pill accent-pill" hidden data-text="pieSwapBtn">⇄ Swap</button>
             <button id="resumeAiBtn" type="button" class="mini-pill" hidden data-text="resumeAiFromHere">▶ Let AI move</button>
             <button id="backToStudyBtn" type="button" class="mini-pill" hidden data-text="backToStudy">↩ Back to study</button>
+            <button id="gameOverShareBtn" type="button" class="mini-pill accent-pill" hidden data-text="shareBtn">Share</button>
             <span id="statusMeta" dir="ltr"></span>
           </div>
         </div>
@@ -987,7 +1181,8 @@ textarea {
       <div id="shareQrBox" class="qr-box"></div>
       <p id="shareUrlText" class="share-url" dir="ltr"></p>
       <div class="btn-row">
-        <button id="shareCopyLinkBtn" type="button" class="small-btn primary-btn" data-text="copyLink">Copy link</button>
+        <button id="shareNativeBtn" type="button" class="small-btn primary-btn" data-text="shareNative">Share</button>
+        <button id="shareCopyLinkBtn" type="button" class="small-btn" data-text="copyLink">Copy link</button>
         <button id="shareCopyRecordBtn" type="button" class="small-btn" data-text="copyRecord">Copy record</button>
       </div>
     </div>
@@ -1003,6 +1198,7 @@ textarea {
     <section class="help-group">
       <p data-text="rulesText"></p>
       <p data-text="evalHelpText"></p>
+      <p class="help-shortcuts" data-text="shortcutsText"></p>
     </section>
 
     <section class="help-group prefs-box">
@@ -1051,7 +1247,7 @@ SOFTWARE.</pre></details>
 
   <div id="appToast" class="app-toast" popover="manual" role="status" aria-live="polite"></div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1139,8 +1335,17 @@ const BASE_EN = {
   copyRoomLink: 'Copy room link',
   copySpecLink: 'Copy spectator link',
   shareTitle: 'Share',
+  shareNative: 'Share',
+  shareBtn: 'Share',
+  shareText: 'Play Hex — a calm, minimal offline strategy board game.',
   copyLink: 'Copy link',
   copyRecord: 'Copy record',
+  moveLogEmpty: 'Moves appear here',
+  shortcutsText: 'Shortcuts: ? Help · Esc Close · Ctrl/⌘+S Save offline HTML',
+  errorBannerText: 'Something unexpected happened. Your game can still be recovered safely.',
+  errorReset: 'Reset settings',
+  errorReload: 'Reload',
+  dismiss: 'Dismiss',
   downloadTxt: 'Download .txt',
   importRecord: 'Import',
   ioLabel: 'Position code or move record',
@@ -1287,8 +1492,17 @@ const OVERRIDES = {
     copyRoomLink: '複製房間連結',
     copySpecLink: '複製觀戰連結',
     shareTitle: '分享',
+    shareNative: '分享',
+    shareBtn: '分享此局',
+    shareText: '來下六貫棋（Hex）——極簡離線策略棋盤遊戲。',
     copyLink: '複製連結',
     copyRecord: '複製棋譜',
+    moveLogEmpty: '走步紀錄將顯示於此',
+    shortcutsText: '快捷鍵：? 說明 · Esc 關閉 · Ctrl/⌘+S 下載離線單檔',
+    errorBannerText: '發生未預期錯誤，可先嘗試重新載入或重設設定恢復畫面。',
+    errorReset: '重設設定',
+    errorReload: '重新載入',
+    dismiss: '關閉',
     downloadTxt: '下載 .txt',
     importRecord: '匯入棋譜',
     ioLabel: '盤面碼或文字棋譜（可直接貼上匯入）',
@@ -1408,6 +1622,19 @@ const OVERRIDES = {
     pvpRulesBtn: '平局／认输',
     pvpOfferDraw: '协议平局',
     pvpResign: '认输',
+    shareTitle: '分享',
+    shareNative: '分享',
+    shareBtn: '分享此局',
+    shareText: '来下六贯棋（Hex）——极简离线策略棋盘游戏。',
+    copyLink: '复制链接',
+    copyRecord: '复制棋谱',
+    moveLogEmpty: '走步记录将显示于此',
+    shortcutsText: '快捷键：? 说明 · Esc 关闭 · Ctrl/⌘+S 下载离线单文件',
+    errorBannerText: '发生未预期错误，可尝试重新加载或重置设置恢复画面。',
+    errorReset: '重置设置',
+    errorReload: '重新加载',
+    dismiss: '关闭',
+    copied: '已复制',
     checkUpdate: '检查更新并安装',
     updates: '安装版仅在你点击“检查更新并安装”时更新。',
     browserUpdates: '浏览器标签页联网时会自动检查最新版本。',
@@ -1428,6 +1655,18 @@ const OVERRIDES = {
     pieSwapBtn: '⇄ スワップ',
     pvpOfferDraw: '引き分け提案',
     pvpResign: '投了',
+    shareTitle: '共有',
+    shareNative: '共有',
+    shareBtn: '共有',
+    shareText: 'ヘックス（Hex）— 落ち着いたオフライン戦略ボードゲーム。',
+    copyLink: 'リンクをコピー',
+    copied: 'コピーしました',
+    moveLogEmpty: '棋譜はここに表示されます',
+    shortcutsText: 'ショートカット：? ヘルプ · Esc 閉じる · Ctrl/⌘+S オフライン保存',
+    errorBannerText: '予期しないエラーが発生しました。設定をリセットするか再読み込みしてください。',
+    errorReset: '設定をリセット',
+    errorReload: '再読み込み',
+    dismiss: '閉じる',
     checkUpdate: '更新を確認',
     updates: 'インストール版は「更新を確認」を押したときのみ更新されます。',
     browserUpdates: 'ブラウザ版はオンライン時に自動で更新を確認します。',
@@ -1445,6 +1684,15 @@ const OVERRIDES = {
     newGameShort: '새 게임',
     modesMenu: '모드',
     pieSwapBtn: '⇄ 스왑',
+    shareTitle: '공유',
+    shareNative: '공유',
+    shareBtn: '공유',
+    shareText: '헥스(Hex) — 차분한 오프라인 전략 보드 게임.',
+    copyLink: '링크 복사',
+    copied: '복사됨',
+    errorReset: '설정 초기화',
+    errorReload: '새로 고침',
+    dismiss: '닫기',
     checkUpdate: '업데이트 확인',
     updates: '설치된 앱은 업데이트 확인을 누를 때만 업데이트됩니다.',
     browserUpdates: '브라우저 탭은 온라인일 때 자동으로 업데이트를 확인합니다.',
@@ -1461,6 +1709,13 @@ const OVERRIDES = {
     evaluate: 'Evaluar',
     newGameShort: 'Nueva partida',
     modesMenu: 'Modos',
+    shareTitle: 'Compartir',
+    shareNative: 'Compartir',
+    shareBtn: 'Compartir',
+    copyLink: 'Copiar enlace',
+    copied: 'Copiado',
+    errorReset: 'Restablecer',
+    errorReload: 'Recargar',
     checkUpdate: 'Buscar actualizaciones',
     updates: 'La app instalada solo se actualiza al pulsar Buscar actualizaciones.',
     browserUpdates: 'Las pestañas del navegador comprueban actualizaciones automáticamente.',
@@ -1477,6 +1732,13 @@ const OVERRIDES = {
     evaluate: 'Avaliar',
     newGameShort: 'Novo jogo',
     modesMenu: 'Modos',
+    shareTitle: 'Compartilhar',
+    shareNative: 'Compartilhar',
+    shareBtn: 'Compartilhar',
+    copyLink: 'Copiar link',
+    copied: 'Copiado',
+    errorReset: 'Redefinir',
+    errorReload: 'Recarregar',
     checkUpdate: 'Verificar atualizações',
     updates: 'O app instalado só atualiza ao tocar em Verificar atualizações.',
     browserUpdates: 'As abas do navegador verificam atualizações automaticamente.',
@@ -1493,6 +1755,13 @@ const OVERRIDES = {
     evaluate: 'Évaluer',
     newGameShort: 'Nouvelle partie',
     modesMenu: 'Modes',
+    shareTitle: 'Partager',
+    shareNative: 'Partager',
+    shareBtn: 'Partager',
+    copyLink: 'Copier le lien',
+    copied: 'Copié',
+    errorReset: 'Réinitialiser',
+    errorReload: 'Recharger',
     checkUpdate: 'Vérifier les mises à jour',
     updates: 'L’application installée ne se met à jour que via Vérifier les mises à jour.',
     browserUpdates: 'Les onglets du navigateur vérifient les mises à jour automatiquement.',
@@ -1509,6 +1778,13 @@ const OVERRIDES = {
     evaluate: 'Bewerten',
     newGameShort: 'Neues Spiel',
     modesMenu: 'Modi',
+    shareTitle: 'Teilen',
+    shareNative: 'Teilen',
+    shareBtn: 'Teilen',
+    copyLink: 'Link kopieren',
+    copied: 'Kopiert',
+    errorReset: 'Zurücksetzen',
+    errorReload: 'Neu laden',
     checkUpdate: 'Updates prüfen',
     updates: 'Installierte Apps aktualisieren nur nach Tippen auf Updates prüfen.',
     browserUpdates: 'Browser-Tabs prüfen online automatisch auf Updates.',
@@ -1525,6 +1801,13 @@ const OVERRIDES = {
     evaluate: 'Valuta',
     newGameShort: 'Nuova partita',
     modesMenu: 'Modalità',
+    shareTitle: 'Condividi',
+    shareNative: 'Condividi',
+    shareBtn: 'Condividi',
+    copyLink: 'Copia link',
+    copied: 'Copiato',
+    errorReset: 'Ripristina',
+    errorReload: 'Ricarica',
     checkUpdate: 'Controlla aggiornamenti',
     updates: 'Le app installate si aggiornano solo toccando Controlla aggiornamenti.',
     browserUpdates: 'Le schede del browser controllano gli aggiornamenti automaticamente.',
@@ -1541,6 +1824,13 @@ const OVERRIDES = {
     evaluate: 'Оценка',
     newGameShort: 'Новая партия',
     modesMenu: 'Режимы',
+    shareTitle: 'Поделиться',
+    shareNative: 'Поделиться',
+    shareBtn: 'Поделиться',
+    copyLink: 'Копировать ссылку',
+    copied: 'Скопировано',
+    errorReset: 'Сбросить',
+    errorReload: 'Обновить',
     checkUpdate: 'Проверить обновления',
     updates: 'Установленное приложение обновляется только по кнопке Проверить обновления.',
     browserUpdates: 'Вкладки браузера проверяют обновления автоматически.',
@@ -1557,6 +1847,13 @@ const OVERRIDES = {
     evaluate: 'Değerlendir',
     newGameShort: 'Yeni oyun',
     modesMenu: 'Modlar',
+    shareTitle: 'Paylaş',
+    shareNative: 'Paylaş',
+    shareBtn: 'Paylaş',
+    copyLink: 'Bağlantıyı kopyala',
+    copied: 'Kopyalandı',
+    errorReset: 'Sıfırla',
+    errorReload: 'Yenile',
     checkUpdate: 'Güncellemeleri denetle',
     updates: 'Yüklü uygulama yalnızca Güncellemeleri denetle ile güncellenir.',
     browserUpdates: 'Tarayıcı sekmeleri çevrimiçiyken güncellemeleri otomatik denetler.',
@@ -1573,6 +1870,13 @@ const OVERRIDES = {
     evaluate: 'تقييم',
     newGameShort: 'لعبة جديدة',
     modesMenu: 'الأوضاع',
+    shareTitle: 'مشاركة',
+    shareNative: 'مشاركة',
+    shareBtn: 'مشاركة',
+    copyLink: 'نسخ الرابط',
+    copied: 'تم النسخ',
+    errorReset: 'إعادة ضبط',
+    errorReload: 'إعادة تحميل',
     checkUpdate: 'التحقق من التحديثات',
     updates: 'لا يتم تحديث التطبيق المثبت إلا عند الضغط على التحقق من التحديثات.',
     browserUpdates: 'تتحقق علامات تبويب المتصفح من التحديثات تلقائيًا عند الاتصال.',
@@ -1589,6 +1893,13 @@ const OVERRIDES = {
     evaluate: 'मूल्यांकन',
     newGameShort: 'नया खेल',
     modesMenu: 'मोड',
+    shareTitle: 'साझा करें',
+    shareNative: 'साझा करें',
+    shareBtn: 'साझा करें',
+    copyLink: 'लिंक कॉपी करें',
+    copied: 'कॉपी हो गया',
+    errorReset: 'रीसेट करें',
+    errorReload: 'रीलोड करें',
     checkUpdate: 'अपडेट जाँचें',
     updates: 'इंस्टॉल किया गया ऐप केवल अपडेट जाँचें दबाने पर अपडेट होता है।',
     browserUpdates: 'ब्राउज़र टैब ऑनलाइन होने पर अपने-आप अपडेट जाँचते हैं।',
@@ -1605,6 +1916,13 @@ const OVERRIDES = {
     evaluate: 'মূল্যায়ন',
     newGameShort: 'নতুন খেলা',
     modesMenu: 'মোড',
+    shareTitle: 'শেয়ার করুন',
+    shareNative: 'শেয়ার করুন',
+    shareBtn: 'শেয়ার করুন',
+    copyLink: 'লিঙ্ক কপি করুন',
+    copied: 'কপি হয়েছে',
+    errorReset: 'রিসেট',
+    errorReload: 'রিলোড',
     checkUpdate: 'আপডেট দেখুন',
     updates: 'ইনস্টল করা অ্যাপ কেবল আপডেট দেখুন চাপলে আপডেট হয়।',
     browserUpdates: 'ব্রাউজার ট্যাব অনলাইনে স্বয়ংক্রিয়ভাবে আপডেট পরীক্ষা করে।',
@@ -1621,6 +1939,13 @@ const OVERRIDES = {
     evaluate: 'Evaluasi',
     newGameShort: 'Permainan baru',
     modesMenu: 'Mode',
+    shareTitle: 'Bagikan',
+    shareNative: 'Bagikan',
+    shareBtn: 'Bagikan',
+    copyLink: 'Salin tautan',
+    copied: 'Disalin',
+    errorReset: 'Atur ulang',
+    errorReload: 'Muat ulang',
     checkUpdate: 'Periksa pembaruan',
     updates: 'Aplikasi terpasang hanya diperbarui saat Anda mengetuk Periksa pembaruan.',
     browserUpdates: 'Tab browser memeriksa pembaruan otomatis saat daring.',
@@ -1637,6 +1962,13 @@ const OVERRIDES = {
     evaluate: 'Đánh giá',
     newGameShort: 'Ván mới',
     modesMenu: 'Chế độ',
+    shareTitle: 'Chia sẻ',
+    shareNative: 'Chia sẻ',
+    shareBtn: 'Chia sẻ',
+    copyLink: 'Sao chép liên kết',
+    copied: 'Đã sao chép',
+    errorReset: 'Đặt lại',
+    errorReload: 'Tải lại',
     checkUpdate: 'Kiểm tra cập nhật',
     updates: 'Ứng dụng đã cài chỉ cập nhật khi bạn nhấn Kiểm tra cập nhật.',
     browserUpdates: 'Tab trình duyệt tự động kiểm tra cập nhật khi trực tuyến.',
@@ -1653,6 +1985,13 @@ const OVERRIDES = {
     evaluate: 'ประเมิน',
     newGameShort: 'เกมใหม่',
     modesMenu: 'โหมด',
+    shareTitle: 'แชร์',
+    shareNative: 'แชร์',
+    shareBtn: 'แชร์',
+    copyLink: 'คัดลอกลิงก์',
+    copied: 'คัดลอกแล้ว',
+    errorReset: 'รีเซ็ต',
+    errorReload: 'โหลดใหม่',
     checkUpdate: 'ตรวจสอบอัปเดต',
     updates: 'แอปที่ติดตั้งจะอัปเดตเมื่อคุณแตะตรวจสอบอัปเดตเท่านั้น',
     browserUpdates: 'แท็บเบราว์เซอร์จะตรวจสอบอัปเดตอัตโนมัติเมื่อออนไลน์',
@@ -4443,10 +4782,21 @@ return exports.encodeQR;
   };
 
   const STORAGE_PREFIX = CFG.id + '.';
+  const STATE_SCHEMA_VERSION = 1;
   const LANG_KEY = STORAGE_PREFIX + 'language';
   const SOUND_KEY = STORAGE_PREFIX + 'sound';
   const THEME_KEY = STORAGE_PREFIX + 'theme';
   const STATE_KEY = STORAGE_PREFIX + 'state';
+
+  function safeGetItem(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function safeSetItem(key, value) {
+    try { localStorage.setItem(key, value); } catch {}
+  }
+  function safeRemoveItem(key) {
+    try { localStorage.removeItem(key); } catch {}
+  }
 
   const $ = id => document.getElementById(id);
 
@@ -4461,6 +4811,9 @@ return exports.encodeQR;
   const pieSwapBtn = $('pieSwapBtn');
   const resumeAiBtn = $('resumeAiBtn');
   const backToStudyBtn = $('backToStudyBtn');
+  const gameOverShareBtn = $('gameOverShareBtn');
+  const errorBanner = $('errorBanner');
+  const errorBannerMsg = $('errorBannerMsg');
   const playBar = $('playBar');
   const setupBar = $('setupBar');
   const studyBar = $('studyBar');
@@ -4567,11 +4920,14 @@ return exports.encodeQR;
   function showToast(msg, anchorEl) {
     if (!appToast) return;
     appToast.textContent = msg;
+    appToast.classList.add('is-visible');
     try {
       if (anchorEl && anchorEl.getBoundingClientRect) {
         const rect = anchorEl.getBoundingClientRect();
-        appToast.style.top = Math.max(10, Math.min(window.innerHeight - 48, rect.bottom + 6)) + 'px';
-        appToast.style.right = Math.max(10, Math.min(window.innerWidth - 160, window.innerWidth - rect.right)) + 'px';
+        const top = Math.max(10, Math.min(window.innerHeight - 52, rect.bottom + 8));
+        const right = Math.max(12, Math.min(window.innerWidth - 150, window.innerWidth - rect.right));
+        appToast.style.top = top + 'px';
+        appToast.style.right = right + 'px';
       } else {
         appToast.style.top = '14px';
         appToast.style.right = '14px';
@@ -4584,11 +4940,51 @@ return exports.encodeQR;
     } catch {}
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
+      appToast.classList.remove('is-visible');
       try {
         if (typeof appToast.hidePopover === 'function' && appToast.matches(':popover-open')) appToast.hidePopover();
         else appToast.style.display = 'none';
       } catch {}
-    }, 2000);
+    }, 1800);
+  }
+
+  let errorShown = false;
+  function showErrorBanner(err) {
+    if (errorShown || !errorBanner) return;
+    errorShown = true;
+    try {
+      if (errorBannerMsg) errorBannerMsg.textContent = t('errorBannerText');
+      errorBanner.hidden = false;
+    } catch {
+      errorBanner.hidden = false;
+    }
+    if (err) console.warn('Recovered UI error:', err);
+  }
+
+  function resetAllSettings() {
+    safeRemoveItem(LANG_KEY);
+    safeRemoveItem(SOUND_KEY);
+    safeRemoveItem(THEME_KEY);
+    safeRemoveItem(STATE_KEY);
+    langPref = 'auto';
+    soundEnabled = true;
+    theme = 'paper';
+    mode = 'ai';
+    aiLevel = CFG.defaultLevel || 3;
+    humanSide = Eng.RED;
+    localAssist = 'off';
+    state = Eng.createState({ size: CFG.defaultSize || 11, pieRule: true });
+    viewPly = null;
+    reviewPaused = false;
+    showEval = false;
+    evalCache = [];
+    errorShown = false;
+    if (errorBanner) errorBanner.hidden = true;
+    applyTheme();
+    const soundEl = $('soundToggle');
+    if (soundEl) soundEl.checked = true;
+    applyLanguage();
+    showToast(t('errorReset'));
   }
 
   function effectiveHumanSide() {
@@ -4677,43 +5073,52 @@ return exports.encodeQR;
   }
 
   function saveLocalState() {
-    try {
-      localStorage.setItem(LANG_KEY, langPref);
-      localStorage.setItem(SOUND_KEY, soundEnabled ? '1' : '0');
-      localStorage.setItem(THEME_KEY, theme);
-      if (mode === 'ai' || mode === 'local') {
-        localStorage.setItem(STATE_KEY, JSON.stringify({
-          mode,
-          aiLevel,
-          humanSide,
-          localAssist,
-          pos: Eng.encodePosition(state)
-        }));
-      }
-    } catch {}
+    safeSetItem(LANG_KEY, langPref);
+    safeSetItem(SOUND_KEY, soundEnabled ? '1' : '0');
+    safeSetItem(THEME_KEY, theme);
+    if (mode === 'ai' || mode === 'local') {
+      safeSetItem(STATE_KEY, JSON.stringify({
+        schemaVersion: STATE_SCHEMA_VERSION,
+        mode,
+        aiLevel,
+        humanSide,
+        localAssist,
+        pos: Eng.encodePosition(state)
+      }));
+    }
   }
 
   function loadLocalState() {
+    const lp = safeGetItem(LANG_KEY);
+    if (lp && (lp === 'auto' || messages[lp])) langPref = lp;
+    const snd = safeGetItem(SOUND_KEY);
+    if (snd !== null) soundEnabled = snd !== '0';
+    const th = safeGetItem(THEME_KEY);
+    if (th === 'sage' || th === 'paper') theme = th;
+    const saved = safeGetItem(STATE_KEY);
+    if (!saved) return;
     try {
-      const lp = localStorage.getItem(LANG_KEY);
-      if (lp) langPref = lp;
-      const snd = localStorage.getItem(SOUND_KEY);
-      if (snd !== null) soundEnabled = snd !== '0';
-      const th = localStorage.getItem(THEME_KEY);
-      if (th === 'sage' || th === 'paper') theme = th;
-      const saved = localStorage.getItem(STATE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.aiLevel >= 1 && parsed.aiLevel <= 6) aiLevel = parsed.aiLevel;
-        if (parsed.humanSide === Eng.RED || parsed.humanSide === Eng.BLUE) humanSide = parsed.humanSide;
-        if (parsed.localAssist) localAssist = parsed.localAssist;
-        if (parsed.mode === 'local' || parsed.mode === 'ai') mode = parsed.mode;
-        if (parsed.pos) {
-          const decoded = Eng.decodePosition(parsed.pos);
-          if (decoded) state = decoded;
-        }
+      const parsed = JSON.parse(saved);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        safeRemoveItem(STATE_KEY);
+        return;
       }
-    } catch {}
+      const ver = Number(parsed.schemaVersion || 0);
+      if (ver > STATE_SCHEMA_VERSION) return;
+      if (Number.isInteger(parsed.aiLevel) && parsed.aiLevel >= 1 && parsed.aiLevel <= 6) aiLevel = parsed.aiLevel;
+      if (parsed.humanSide === Eng.RED || parsed.humanSide === Eng.BLUE) humanSide = parsed.humanSide;
+      if (parsed.localAssist === 'off' || parsed.localAssist === 'both' || parsed.localAssist === 'red' || parsed.localAssist === 'blue') {
+        localAssist = parsed.localAssist;
+      }
+      if (parsed.mode === 'local' || parsed.mode === 'ai') mode = parsed.mode;
+      if (typeof parsed.pos === 'string' && parsed.pos.length > 0) {
+        const decoded = Eng.decodePosition(parsed.pos);
+        if (decoded) state = decoded;
+        else safeRemoveItem(STATE_KEY);
+      }
+    } catch {
+      safeRemoveItem(STATE_KEY);
+    }
   }
 
   // Geometry helpers for pointy-top hex rhombus
@@ -4760,6 +5165,19 @@ return exports.encodeQR;
     boardSvg.setAttribute('viewBox', `0 0 ${geom.width.toFixed(1)} ${geom.height.toFixed(1)}`);
     boardSvg.textContent = '';
 
+    // Ceramic stone gradients for calm tactile depth
+    const defs = svgEl('defs');
+    const redGrad = svgEl('radialGradient', { id: 'hexRedGrad', cx: '36%', cy: '32%', r: '70%' });
+    redGrad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#e06f60' }));
+    redGrad.appendChild(svgEl('stop', { offset: '55%', 'stop-color': '#c04637' }));
+    redGrad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#8f2e22' }));
+    const blueGrad = svgEl('radialGradient', { id: 'hexBlueGrad', cx: '36%', cy: '32%', r: '70%' });
+    blueGrad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#6ea3d1' }));
+    blueGrad.appendChild(svgEl('stop', { offset: '55%', 'stop-color': '#2e6496' }));
+    blueGrad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#1f4569' }));
+    defs.append(redGrad, blueGrad);
+    boardSvg.appendChild(defs);
+
     // Colored border strips (Red: Top & Bottom, Blue: Left & Right)
     const tl = geom.center(0, 0);
     const tr = geom.center(0, size - 1);
@@ -4805,8 +5223,23 @@ return exports.encodeQR;
     }
 
     const cellsG = svgEl('g');
+    const winLineG = svgEl('g', { 'pointer-events': 'none' });
     const stonesG = svgEl('g');
     const overlayG = svgEl('g', { 'pointer-events': 'none' });
+
+    if (cur.winningPath && cur.winningPath.length > 1) {
+      const pathPts = cur.winningPath.map(wIdx => {
+        const wr = Math.floor(wIdx / size);
+        const wc = wIdx % size;
+        const wp = geom.center(wr, wc);
+        return wp.x.toFixed(1) + ',' + wp.y.toFixed(1);
+      }).join(' ');
+      winLineG.appendChild(svgEl('polyline', {
+        points: pathPts,
+        class: 'win-link',
+        'stroke-width': Math.max(4, geom.rHex * 0.28).toFixed(1)
+      }));
+    }
 
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
@@ -4814,24 +5247,44 @@ return exports.encodeQR;
         const p = geom.center(r, c);
         const val = cur.board[idx];
         const cls = 'hex-cell' + (val !== Eng.EMPTY ? ' occupied' : '') + (winSet.has(idx) ? ' win-cell' : '');
-        const poly = svgEl('polygon', {
+        const attrs = {
           points: geom.hexPoints(p.x, p.y, geom.rHex - 0.6),
           class: cls,
           'data-idx': idx,
           'aria-label': Eng.cellToCoord(idx, size)
-        });
+        };
+        if (val === Eng.EMPTY && !cur.over && mode !== 'spectate') {
+          attrs.role = 'button';
+          attrs.tabindex = '0';
+        }
+        const poly = svgEl('polygon', attrs);
         poly.addEventListener('click', () => handleCellClick(idx));
+        if (val === Eng.EMPTY && !cur.over && mode !== 'spectate') {
+          poly.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleCellClick(idx);
+            }
+          });
+        }
         cellsG.appendChild(poly);
 
         if (val !== Eng.EMPTY) {
-          const fill = val === Eng.RED ? 'var(--red)' : 'var(--blue)';
+          const fill = val === Eng.RED ? 'url(#hexRedGrad)' : 'url(#hexBlueGrad)';
+          stonesG.appendChild(svgEl('circle', {
+            cx: (p.x + 0.8).toFixed(2),
+            cy: (p.y + 1.4).toFixed(2),
+            r: (geom.rHex * 0.66).toFixed(2),
+            fill: 'rgba(28, 25, 20, 0.18)',
+            'pointer-events': 'none'
+          }));
           const stone = svgEl('circle', {
             cx: p.x.toFixed(2),
             cy: p.y.toFixed(2),
             r: (geom.rHex * 0.66).toFixed(2),
             fill,
-            stroke: winSet.has(idx) ? 'var(--win-gold)' : 'rgba(0,0,0,0.22)',
-            'stroke-width': winSet.has(idx) ? '2.6' : '1.2',
+            stroke: winSet.has(idx) ? 'var(--win-gold)' : 'rgba(255,255,255,0.22)',
+            'stroke-width': winSet.has(idx) ? '2.8' : '1',
             'pointer-events': 'none'
           });
           stonesG.appendChild(stone);
@@ -4853,9 +5306,9 @@ return exports.encodeQR;
             cx: p.x.toFixed(2),
             cy: p.y.toFixed(2),
             r: badgeR.toFixed(2),
-            fill: isTop ? 'var(--accent)' : 'rgba(56, 87, 74, 0.2)',
+            fill: isTop ? 'var(--accent)' : 'rgba(251, 249, 243, 0.9)',
             stroke: 'var(--accent)',
-            'stroke-width': isTop ? '1.6' : '1'
+            'stroke-width': isTop ? '1.8' : '1.1'
           }));
           const txt = svgEl('text', {
             x: p.x.toFixed(2),
@@ -4873,6 +5326,7 @@ return exports.encodeQR;
     }
 
     boardSvg.appendChild(cellsG);
+    boardSvg.appendChild(winLineG);
     boardSvg.appendChild(stonesG);
     boardSvg.appendChild(overlayG);
   }
@@ -4945,6 +5399,11 @@ return exports.encodeQR;
 
     // Back to study button if user took over from study mode
     backToStudyBtn.hidden = !(studyReturnSnapshot && mode !== 'study');
+
+    // High-motivation post-game Share pill (R053)
+    if (gameOverShareBtn) {
+      gameOverShareBtn.hidden = !(cur.over && mode !== 'setup' && mode !== 'study');
+    }
 
     // Mode-specific bars
     playBar.hidden = (mode === 'setup' || mode === 'study');
@@ -5211,8 +5670,26 @@ return exports.encodeQR;
       return `${base}?room=${encodeURIComponent(pvpRoomCode)}`;
     }
     const cur = activeBoardState();
+    if (!cur.fromSetup && cur.moves.length === 0 && mode !== 'study') {
+      return base;
+    }
     const pos = Eng.encodePosition(cur);
     return `${base}#pos=${encodeURIComponent(pos)}`;
+  }
+
+  function shareWithFallback(url, anchor) {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      navigator.share({
+        title: t('title'),
+        text: t('shareText'),
+        url
+      }).catch(err => {
+        if (err && err.name === 'AbortError') return;
+        copyText(url, anchor);
+      });
+      return;
+    }
+    copyText(url, anchor);
   }
 
   function copyText(text, anchor) {
@@ -5386,6 +5863,7 @@ return exports.encodeQR;
       const key = el.getAttribute('data-placeholder');
       if (key) el.setAttribute('placeholder', t(key));
     });
+    if (moveLog) moveLog.dataset.empty = t('moveLogEmpty');
     populateLanguages();
     populateLevels();
     renderAll();
@@ -5394,6 +5872,8 @@ return exports.encodeQR;
   function applyTheme() {
     document.body.setAttribute('data-theme', theme);
     $('themeSelect').value = theme;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', theme === 'sage' ? '#e7ede8' : '#f4f1e8');
   }
 
   // Wire UI events
@@ -5431,8 +5911,37 @@ return exports.encodeQR;
       $('shareDialog').showModal();
     });
 
+    $('shareNativeBtn').addEventListener('click', e => shareWithFallback(buildShareUrl(), e.currentTarget));
     $('shareCopyLinkBtn').addEventListener('click', e => copyText(buildShareUrl(), e.currentTarget));
     $('shareCopyRecordBtn').addEventListener('click', e => copyText(Eng.encodePosition(activeBoardState()), e.currentTarget));
+    if (gameOverShareBtn) {
+      gameOverShareBtn.addEventListener('click', e => shareWithFallback(buildShareUrl(), e.currentTarget));
+    }
+
+    if ($('errorResetBtn')) $('errorResetBtn').addEventListener('click', resetAllSettings);
+    if ($('errorReloadBtn')) $('errorReloadBtn').addEventListener('click', () => { history.go(0); });
+    if ($('errorCloseBtn')) $('errorCloseBtn').addEventListener('click', () => {
+      if (errorBanner) errorBanner.hidden = true;
+    });
+
+    // Global keyboard shortcuts: ? opens Help, Esc closes popups/bars (Ctrl/⌘+S handled by download.js)
+    document.addEventListener('keydown', e => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName || '').toUpperCase();
+      const editable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+      if (e.key === 'Escape') {
+        if (pvpDrawResignBar && !pvpDrawResignBar.hidden) pvpDrawResignBar.hidden = true;
+        return;
+      }
+      if (editable) return;
+      if (e.key === '?') {
+        const helpDlg = $('helpDialog');
+        if (helpDlg && !helpDlg.open && !document.querySelector('dialog[open]')) {
+          e.preventDefault();
+          helpDlg.showModal();
+        }
+      }
+    });
 
     pieSwapBtn.addEventListener('click', () => {
       if (Eng.canSwap(state)) applyAndAdvance({ swap: true, idx: -1 });
@@ -5841,6 +6350,11 @@ return exports.encodeQR;
       startPvp('spectator', PvP.sanitizeRoomCode(spec));
     }
   }
+
+  // Global error escape hatch (never leave a blank/stuck screen)
+  window.addEventListener('error', e => showErrorBanner(e && (e.error || e.message)));
+  window.addEventListener('unhandledrejection', e => showErrorBanner(e && e.reason));
+  window.hexCanApplyUpdate = () => mode !== 'online' && mode !== 'spectate' && mode !== 'setup' && state.moves.length === 0;
 
   // Boot
   loadLocalState();

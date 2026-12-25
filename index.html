@@ -6,8 +6,13 @@
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f4f1e8">
   <meta name="description" content="Hex — a calm, minimal offline strategy board game with 7x7, 9x9, and 11x11 boards, Pie Rule swap, 6-level MCTS+RAVE AI, study mode, endgame setup, and P2P online play.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Hex">
+  <meta property="og:description" content="Hex — a calm, minimal offline strategy board game with 7x7, 9x9, and 11x11 boards, Pie Rule swap, 6-level MCTS+RAVE AI, study mode, endgame setup, and P2P online play.">
   <title>Hex</title>
   <!-- web:head -->
+  <meta property="og:url" content="https://peterkuo.github.io/hex/">
+  <meta property="og:image" content="https://peterkuo.github.io/hex/icons/app-512.png">
   <link rel="canonical" href="https://peterkuo.github.io/hex/">
   <link rel="alternate" hreflang="x-default" href="https://peterkuo.github.io/hex/">
   <link rel="alternate" hreflang="en" href="https://peterkuo.github.io/hex/?lang=en">
@@ -69,6 +74,15 @@
       </div>
     </header>
 
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span id="errorBannerMsg" data-text="errorBannerText">Something unexpected happened. Your game can still be recovered safely.</span>
+      <div class="error-banner-actions">
+        <button id="errorResetBtn" type="button" class="small-btn" data-text="errorReset">Reset settings</button>
+        <button id="errorReloadBtn" type="button" class="small-btn primary-btn" data-text="errorReload">Reload</button>
+        <button id="errorCloseBtn" type="button" class="icon-close" aria-label="Dismiss">×</button>
+      </div>
+    </div>
+
     <div class="workspace">
       <section class="board-stage" aria-label="Hex Board">
         <div id="boardWrap" class="board-wrap">
@@ -83,6 +97,7 @@
             <button id="pieSwapBtn" type="button" class="mini-pill accent-pill" hidden data-text="pieSwapBtn">⇄ Swap</button>
             <button id="resumeAiBtn" type="button" class="mini-pill" hidden data-text="resumeAiFromHere">▶ Let AI move</button>
             <button id="backToStudyBtn" type="button" class="mini-pill" hidden data-text="backToStudy">↩ Back to study</button>
+            <button id="gameOverShareBtn" type="button" class="mini-pill accent-pill" hidden data-text="shareBtn">Share</button>
             <span id="statusMeta" dir="ltr"></span>
           </div>
         </div>
@@ -361,7 +376,8 @@
       <div id="shareQrBox" class="qr-box"></div>
       <p id="shareUrlText" class="share-url" dir="ltr"></p>
       <div class="btn-row">
-        <button id="shareCopyLinkBtn" type="button" class="small-btn primary-btn" data-text="copyLink">Copy link</button>
+        <button id="shareNativeBtn" type="button" class="small-btn primary-btn" data-text="shareNative">Share</button>
+        <button id="shareCopyLinkBtn" type="button" class="small-btn" data-text="copyLink">Copy link</button>
         <button id="shareCopyRecordBtn" type="button" class="small-btn" data-text="copyRecord">Copy record</button>
       </div>
     </div>
@@ -377,6 +393,7 @@
     <section class="help-group">
       <p data-text="rulesText"></p>
       <p data-text="evalHelpText"></p>
+      <p class="help-shortcuts" data-text="shortcutsText"></p>
     </section>
 
     <section class="help-group prefs-box">

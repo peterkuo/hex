@@ -1,0 +1,26 @@
+name: Verify Web App
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Quality gates, mutation tests & offline verification
+        run: node --test tests/audit.test.mjs tests/mutation.test.mjs tools/verify.mjs
+      - name: Post-deploy Pages availability check (public main push)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+        continue-on-error: true
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER}"
+          REPO="${GITHUB_REPOSITORY#*/}"
+          sleep 20
+          curl -fsSL "https://${OWNER}.github.io/${REPO}/" | grep -q 'id="boardSvg"'

@@ -18,10 +18,21 @@
   };
 
   const STORAGE_PREFIX = CFG.id + '.';
+  const STATE_SCHEMA_VERSION = 1;
   const LANG_KEY = STORAGE_PREFIX + 'language';
   const SOUND_KEY = STORAGE_PREFIX + 'sound';
   const THEME_KEY = STORAGE_PREFIX + 'theme';
   const STATE_KEY = STORAGE_PREFIX + 'state';
+
+  function safeGetItem(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function safeSetItem(key, value) {
+    try { localStorage.setItem(key, value); } catch {}
+  }
+  function safeRemoveItem(key) {
+    try { localStorage.removeItem(key); } catch {}
+  }
 
   const $ = id => document.getElementById(id);
 
@@ -36,6 +47,9 @@
   const pieSwapBtn = $('pieSwapBtn');
   const resumeAiBtn = $('resumeAiBtn');
   const backToStudyBtn = $('backToStudyBtn');
+  const gameOverShareBtn = $('gameOverShareBtn');
+  const errorBanner = $('errorBanner');
+  const errorBannerMsg = $('errorBannerMsg');
   const playBar = $('playBar');
   const setupBar = $('setupBar');
   const studyBar = $('studyBar');
@@ -142,11 +156,14 @@
   function showToast(msg, anchorEl) {
     if (!appToast) return;
     appToast.textContent = msg;
+    appToast.classList.add('is-visible');
     try {
       if (anchorEl && anchorEl.getBoundingClientRect) {
         const rect = anchorEl.getBoundingClientRect();
-        appToast.style.top = Math.max(10, Math.min(window.innerHeight - 48, rect.bottom + 6)) + 'px';
-        appToast.style.right = Math.max(10, Math.min(window.innerWidth - 160, window.innerWidth - rect.right)) + 'px';
+        const top = Math.max(10, Math.min(window.innerHeight - 52, rect.bottom + 8));
+        const right = Math.max(12, Math.min(window.innerWidth - 150, window.innerWidth - rect.right));
+        appToast.style.top = top + 'px';
+        appToast.style.right = right + 'px';
       } else {
         appToast.style.top = '14px';
         appToast.style.right = '14px';
@@ -159,11 +176,51 @@
     } catch {}
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
+      appToast.classList.remove('is-visible');
       try {
         if (typeof appToast.hidePopover === 'function' && appToast.matches(':popover-open')) appToast.hidePopover();
         else appToast.style.display = 'none';
       } catch {}
-    }, 2000);
+    }, 1800);
+  }
+
+  let errorShown = false;
+  function showErrorBanner(err) {
+    if (errorShown || !errorBanner) return;
+    errorShown = true;
+    try {
+      if (errorBannerMsg) errorBannerMsg.textContent = t('errorBannerText');
+      errorBanner.hidden = false;
+    } catch {
+      errorBanner.hidden = false;
+    }
+    if (err) console.warn('Recovered UI error:', err);
+  }
+
+  function resetAllSettings() {
+    safeRemoveItem(LANG_KEY);
+    safeRemoveItem(SOUND_KEY);
+    safeRemoveItem(THEME_KEY);
+    safeRemoveItem(STATE_KEY);
+    langPref = 'auto';
+    soundEnabled = true;
+    theme = 'paper';
+    mode = 'ai';
+    aiLevel = CFG.defaultLevel || 3;
+    humanSide = Eng.RED;
+    localAssist = 'off';
+    state = Eng.createState({ size: CFG.defaultSize || 11, pieRule: true });
+    viewPly = null;
+    reviewPaused = false;
+    showEval = false;
+    evalCache = [];
+    errorShown = false;
+    if (errorBanner) errorBanner.hidden = true;
+    applyTheme();
+    const soundEl = $('soundToggle');
+    if (soundEl) soundEl.checked = true;
+    applyLanguage();
+    showToast(t('errorReset'));
   }
 
   function effectiveHumanSide() {
@@ -252,43 +309,52 @@
   }
 
   function saveLocalState() {
-    try {
-      localStorage.setItem(LANG_KEY, langPref);
-      localStorage.setItem(SOUND_KEY, soundEnabled ? '1' : '0');
-      localStorage.setItem(THEME_KEY, theme);
-      if (mode === 'ai' || mode === 'local') {
-        localStorage.setItem(STATE_KEY, JSON.stringify({
-          mode,
-          aiLevel,
-          humanSide,
-          localAssist,
-          pos: Eng.encodePosition(state)
-        }));
-      }
-    } catch {}
+    safeSetItem(LANG_KEY, langPref);
+    safeSetItem(SOUND_KEY, soundEnabled ? '1' : '0');
+    safeSetItem(THEME_KEY, theme);
+    if (mode === 'ai' || mode === 'local') {
+      safeSetItem(STATE_KEY, JSON.stringify({
+        schemaVersion: STATE_SCHEMA_VERSION,
+        mode,
+        aiLevel,
+        humanSide,
+        localAssist,
+        pos: Eng.encodePosition(state)
+      }));
+    }
   }
 
   function loadLocalState() {
+    const lp = safeGetItem(LANG_KEY);
+    if (lp && (lp === 'auto' || messages[lp])) langPref = lp;
+    const snd = safeGetItem(SOUND_KEY);
+    if (snd !== null) soundEnabled = snd !== '0';
+    const th = safeGetItem(THEME_KEY);
+    if (th === 'sage' || th === 'paper') theme = th;
+    const saved = safeGetItem(STATE_KEY);
+    if (!saved) return;
     try {
-      const lp = localStorage.getItem(LANG_KEY);
-      if (lp) langPref = lp;
-      const snd = localStorage.getItem(SOUND_KEY);
-      if (snd !== null) soundEnabled = snd !== '0';
-      const th = localStorage.getItem(THEME_KEY);
-      if (th === 'sage' || th === 'paper') theme = th;
-      const saved = localStorage.getItem(STATE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.aiLevel >= 1 && parsed.aiLevel <= 6) aiLevel = parsed.aiLevel;
-        if (parsed.humanSide === Eng.RED || parsed.humanSide === Eng.BLUE) humanSide = parsed.humanSide;
-        if (parsed.localAssist) localAssist = parsed.localAssist;
-        if (parsed.mode === 'local' || parsed.mode === 'ai') mode = parsed.mode;
-        if (parsed.pos) {
-          const decoded = Eng.decodePosition(parsed.pos);
-          if (decoded) state = decoded;
-        }
+      const parsed = JSON.parse(saved);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        safeRemoveItem(STATE_KEY);
+        return;
       }
-    } catch {}
+      const ver = Number(parsed.schemaVersion || 0);
+      if (ver > STATE_SCHEMA_VERSION) return;
+      if (Number.isInteger(parsed.aiLevel) && parsed.aiLevel >= 1 && parsed.aiLevel <= 6) aiLevel = parsed.aiLevel;
+      if (parsed.humanSide === Eng.RED || parsed.humanSide === Eng.BLUE) humanSide = parsed.humanSide;
+      if (parsed.localAssist === 'off' || parsed.localAssist === 'both' || parsed.localAssist === 'red' || parsed.localAssist === 'blue') {
+        localAssist = parsed.localAssist;
+      }
+      if (parsed.mode === 'local' || parsed.mode === 'ai') mode = parsed.mode;
+      if (typeof parsed.pos === 'string' && parsed.pos.length > 0) {
+        const decoded = Eng.decodePosition(parsed.pos);
+        if (decoded) state = decoded;
+        else safeRemoveItem(STATE_KEY);
+      }
+    } catch {
+      safeRemoveItem(STATE_KEY);
+    }
   }
 
   // Geometry helpers for pointy-top hex rhombus
@@ -335,6 +401,19 @@
     boardSvg.setAttribute('viewBox', `0 0 ${geom.width.toFixed(1)} ${geom.height.toFixed(1)}`);
     boardSvg.textContent = '';
 
+    // Ceramic stone gradients for calm tactile depth
+    const defs = svgEl('defs');
+    const redGrad = svgEl('radialGradient', { id: 'hexRedGrad', cx: '36%', cy: '32%', r: '70%' });
+    redGrad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#e06f60' }));
+    redGrad.appendChild(svgEl('stop', { offset: '55%', 'stop-color': '#c04637' }));
+    redGrad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#8f2e22' }));
+    const blueGrad = svgEl('radialGradient', { id: 'hexBlueGrad', cx: '36%', cy: '32%', r: '70%' });
+    blueGrad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#6ea3d1' }));
+    blueGrad.appendChild(svgEl('stop', { offset: '55%', 'stop-color': '#2e6496' }));
+    blueGrad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#1f4569' }));
+    defs.append(redGrad, blueGrad);
+    boardSvg.appendChild(defs);
+
     // Colored border strips (Red: Top & Bottom, Blue: Left & Right)
     const tl = geom.center(0, 0);
     const tr = geom.center(0, size - 1);
@@ -380,8 +459,23 @@
     }
 
     const cellsG = svgEl('g');
+    const winLineG = svgEl('g', { 'pointer-events': 'none' });
     const stonesG = svgEl('g');
     const overlayG = svgEl('g', { 'pointer-events': 'none' });
+
+    if (cur.winningPath && cur.winningPath.length > 1) {
+      const pathPts = cur.winningPath.map(wIdx => {
+        const wr = Math.floor(wIdx / size);
+        const wc = wIdx % size;
+        const wp = geom.center(wr, wc);
+        return wp.x.toFixed(1) + ',' + wp.y.toFixed(1);
+      }).join(' ');
+      winLineG.appendChild(svgEl('polyline', {
+        points: pathPts,
+        class: 'win-link',
+        'stroke-width': Math.max(4, geom.rHex * 0.28).toFixed(1)
+      }));
+    }
 
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
@@ -389,24 +483,44 @@
         const p = geom.center(r, c);
         const val = cur.board[idx];
         const cls = 'hex-cell' + (val !== Eng.EMPTY ? ' occupied' : '') + (winSet.has(idx) ? ' win-cell' : '');
-        const poly = svgEl('polygon', {
+        const attrs = {
           points: geom.hexPoints(p.x, p.y, geom.rHex - 0.6),
           class: cls,
           'data-idx': idx,
           'aria-label': Eng.cellToCoord(idx, size)
-        });
+        };
+        if (val === Eng.EMPTY && !cur.over && mode !== 'spectate') {
+          attrs.role = 'button';
+          attrs.tabindex = '0';
+        }
+        const poly = svgEl('polygon', attrs);
         poly.addEventListener('click', () => handleCellClick(idx));
+        if (val === Eng.EMPTY && !cur.over && mode !== 'spectate') {
+          poly.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleCellClick(idx);
+            }
+          });
+        }
         cellsG.appendChild(poly);
 
         if (val !== Eng.EMPTY) {
-          const fill = val === Eng.RED ? 'var(--red)' : 'var(--blue)';
+          const fill = val === Eng.RED ? 'url(#hexRedGrad)' : 'url(#hexBlueGrad)';
+          stonesG.appendChild(svgEl('circle', {
+            cx: (p.x + 0.8).toFixed(2),
+            cy: (p.y + 1.4).toFixed(2),
+            r: (geom.rHex * 0.66).toFixed(2),
+            fill: 'rgba(28, 25, 20, 0.18)',
+            'pointer-events': 'none'
+          }));
           const stone = svgEl('circle', {
             cx: p.x.toFixed(2),
             cy: p.y.toFixed(2),
             r: (geom.rHex * 0.66).toFixed(2),
             fill,
-            stroke: winSet.has(idx) ? 'var(--win-gold)' : 'rgba(0,0,0,0.22)',
-            'stroke-width': winSet.has(idx) ? '2.6' : '1.2',
+            stroke: winSet.has(idx) ? 'var(--win-gold)' : 'rgba(255,255,255,0.22)',
+            'stroke-width': winSet.has(idx) ? '2.8' : '1',
             'pointer-events': 'none'
           });
           stonesG.appendChild(stone);
@@ -428,9 +542,9 @@
             cx: p.x.toFixed(2),
             cy: p.y.toFixed(2),
             r: badgeR.toFixed(2),
-            fill: isTop ? 'var(--accent)' : 'rgba(56, 87, 74, 0.2)',
+            fill: isTop ? 'var(--accent)' : 'rgba(251, 249, 243, 0.9)',
             stroke: 'var(--accent)',
-            'stroke-width': isTop ? '1.6' : '1'
+            'stroke-width': isTop ? '1.8' : '1.1'
           }));
           const txt = svgEl('text', {
             x: p.x.toFixed(2),
@@ -448,6 +562,7 @@
     }
 
     boardSvg.appendChild(cellsG);
+    boardSvg.appendChild(winLineG);
     boardSvg.appendChild(stonesG);
     boardSvg.appendChild(overlayG);
   }
@@ -520,6 +635,11 @@
 
     // Back to study button if user took over from study mode
     backToStudyBtn.hidden = !(studyReturnSnapshot && mode !== 'study');
+
+    // High-motivation post-game Share pill (R053)
+    if (gameOverShareBtn) {
+      gameOverShareBtn.hidden = !(cur.over && mode !== 'setup' && mode !== 'study');
+    }
 
     // Mode-specific bars
     playBar.hidden = (mode === 'setup' || mode === 'study');
@@ -786,8 +906,26 @@
       return `${base}?room=${encodeURIComponent(pvpRoomCode)}`;
     }
     const cur = activeBoardState();
+    if (!cur.fromSetup && cur.moves.length === 0 && mode !== 'study') {
+      return base;
+    }
     const pos = Eng.encodePosition(cur);
     return `${base}#pos=${encodeURIComponent(pos)}`;
+  }
+
+  function shareWithFallback(url, anchor) {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      navigator.share({
+        title: t('title'),
+        text: t('shareText'),
+        url
+      }).catch(err => {
+        if (err && err.name === 'AbortError') return;
+        copyText(url, anchor);
+      });
+      return;
+    }
+    copyText(url, anchor);
   }
 
   function copyText(text, anchor) {
@@ -961,6 +1099,7 @@
       const key = el.getAttribute('data-placeholder');
       if (key) el.setAttribute('placeholder', t(key));
     });
+    if (moveLog) moveLog.dataset.empty = t('moveLogEmpty');
     populateLanguages();
     populateLevels();
     renderAll();
@@ -969,6 +1108,8 @@
   function applyTheme() {
     document.body.setAttribute('data-theme', theme);
     $('themeSelect').value = theme;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', theme === 'sage' ? '#e7ede8' : '#f4f1e8');
   }
 
   // Wire UI events
@@ -1006,8 +1147,37 @@
       $('shareDialog').showModal();
     });
 
+    $('shareNativeBtn').addEventListener('click', e => shareWithFallback(buildShareUrl(), e.currentTarget));
     $('shareCopyLinkBtn').addEventListener('click', e => copyText(buildShareUrl(), e.currentTarget));
     $('shareCopyRecordBtn').addEventListener('click', e => copyText(Eng.encodePosition(activeBoardState()), e.currentTarget));
+    if (gameOverShareBtn) {
+      gameOverShareBtn.addEventListener('click', e => shareWithFallback(buildShareUrl(), e.currentTarget));
+    }
+
+    if ($('errorResetBtn')) $('errorResetBtn').addEventListener('click', resetAllSettings);
+    if ($('errorReloadBtn')) $('errorReloadBtn').addEventListener('click', () => { history.go(0); });
+    if ($('errorCloseBtn')) $('errorCloseBtn').addEventListener('click', () => {
+      if (errorBanner) errorBanner.hidden = true;
+    });
+
+    // Global keyboard shortcuts: ? opens Help, Esc closes popups/bars (Ctrl/⌘+S handled by download.js)
+    document.addEventListener('keydown', e => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName || '').toUpperCase();
+      const editable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+      if (e.key === 'Escape') {
+        if (pvpDrawResignBar && !pvpDrawResignBar.hidden) pvpDrawResignBar.hidden = true;
+        return;
+      }
+      if (editable) return;
+      if (e.key === '?') {
+        const helpDlg = $('helpDialog');
+        if (helpDlg && !helpDlg.open && !document.querySelector('dialog[open]')) {
+          e.preventDefault();
+          helpDlg.showModal();
+        }
+      }
+    });
 
     pieSwapBtn.addEventListener('click', () => {
       if (Eng.canSwap(state)) applyAndAdvance({ swap: true, idx: -1 });
@@ -1416,6 +1586,11 @@
       startPvp('spectator', PvP.sanitizeRoomCode(spec));
     }
   }
+
+  // Global error escape hatch (never leave a blank/stuck screen)
+  window.addEventListener('error', e => showErrorBanner(e && (e.error || e.message)));
+  window.addEventListener('unhandledrejection', e => showErrorBanner(e && e.reason));
+  window.hexCanApplyUpdate = () => mode !== 'online' && mode !== 'spectate' && mode !== 'setup' && state.moves.length === 0;
 
   // Boot
   loadLocalState();

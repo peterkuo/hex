@@ -1,8 +1,11 @@
 'use strict';
 
-// Adapt this guard when replacing the counter. Preserve any work in progress.
+// Guard updates while an active match or setup is in progress.
 function canApplyUpdate() {
-  return count === 0;
+  if (typeof window !== 'undefined' && typeof window.hexCanApplyUpdate === 'function') {
+    return window.hexCanApplyUpdate();
+  }
+  return typeof count !== 'undefined' ? count === 0 : true;
 }
 
 const installedMode = navigator.standalone === true ||
