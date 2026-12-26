@@ -113,6 +113,8 @@
   let pvpMySide = Eng.RED;
   let pvpRoomCode = '';
   let pvpConnected = false;
+  let pvpConnState = 'idle'; // 'idle' | 'signaling' | 'waiting' | 'connecting' | 'connected' | 'disconnected' | 'error'
+  let pvpErrorMsg = '';
   let pvpRules = PvP.defaultRules();
   let pvpPendingConsent = null;
   let pvpSpectators = 0;
@@ -301,6 +303,7 @@
       AI.evaluateMovesAsync(snap, 6, { ...opts, signal: sig }).then(list => {
         if (sig.aborted || seq !== evalSeq || !showEval || !canUseEval() || !list) return;
         evalCache = list;
+        renderStatus();
         renderBoard();
       }).catch(() => {});
     } else {
@@ -362,8 +365,8 @@
     const rHex = size === 11 ? 18.5 : size === 9 ? 22 : 27;
     const dx = Math.sqrt(3) * rHex;
     const dy = 1.5 * rHex;
-    const padX = 40;
-    const padY = 38;
+    const padX = 24;
+    const padY = 22;
     const width = padX * 2 + (size - 1 + (size - 1) * 0.5) * dx + rHex * 2;
     const height = padY * 2 + (size - 1) * dy + rHex * 2;
     const ox = padX + rHex;
@@ -433,16 +436,18 @@
     boardSvg.appendChild(borders);
 
     // Coordinate labels (a..k on top, 1..11 on left)
-    const labels = svgEl('g', { fill: 'var(--muted)', 'font-size': Math.max(10, geom.rHex * 0.58).toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+    const labelFont = Math.min(13, Math.max(10, geom.rHex * 0.52)).toFixed(1);
+    const labelOff = geom.rHex * 1.48;
+    const labels = svgEl('g', { fill: 'var(--muted)', 'font-size': labelFont, 'text-anchor': 'middle', 'dominant-baseline': 'central' });
     for (let c = 0; c < size; c++) {
       const p = geom.center(0, c);
-      const tx = svgEl('text', { x: p.x, y: p.y - geom.rHex * 1.65 });
+      const tx = svgEl('text', { x: p.x, y: p.y - labelOff });
       tx.textContent = String.fromCharCode(97 + c);
       labels.appendChild(tx);
     }
     for (let r = 0; r < size; r++) {
       const p = geom.center(r, 0);
-      const tx = svgEl('text', { x: p.x - geom.rHex * 1.65, y: p.y });
+      const tx = svgEl('text', { x: p.x - labelOff, y: p.y });
       tx.textContent = String(r + 1);
       labels.appendChild(tx);
     }
@@ -614,6 +619,12 @@
       else if (cur.endReason === 'timeout') statusText.textContent = cur.winner === Eng.RED ? t('winTimeoutRed') : t('winTimeoutBlue');
       else statusText.textContent = cur.winner === Eng.RED ? t('winRed') : t('winBlue');
       statusMeta.textContent = `${cur.size}×${cur.size} · #${cur.moves.length}`;
+    } else if ((mode === 'online' || mode === 'spectate') && !pvpConnected) {
+      if (pvpConnState === 'error') statusText.textContent = pvpErrorMsg || t('pvpErrNetwork');
+      else if (pvpConnState === 'disconnected') statusText.textContent = t('pvpDisconnected');
+      else if (pvpConnState === 'connecting' || pvpConnState === 'signaling') statusText.textContent = t('pvpConnecting');
+      else statusText.textContent = t('pvpWaiting');
+      statusMeta.textContent = `${cur.size}×${cur.size} · #${cur.moves.length}`;
     } else if (aiThinking) {
       statusText.textContent = t('aiThinking');
       statusMeta.textContent = `${cur.size}×${cur.size} · #${cur.moves.length}`;
@@ -622,11 +633,15 @@
       statusMeta.textContent = `${cur.size}×${cur.size} · #${cur.moves.length}`;
     }
 
-    // Pie Rule Swap button visibility
+    // Pie Rule Swap button visibility & eval winRate display
     const showPie = !aiThinking && mode !== 'setup' && mode !== 'study' && mode !== 'spectate' &&
       viewPly === null && Eng.canSwap(state) &&
       (mode === 'local' || (mode === 'ai' && state.turn === effectiveHumanSide()) || (mode === 'online' && pvpConnected && state.turn === effectivePvpSide()));
     pieSwapBtn.hidden = !showPie;
+    if (showPie) {
+      const swapEval = showEval ? evalCache.find(ev => ev.swap) : null;
+      pieSwapBtn.textContent = swapEval ? `${t('pieSwapBtn')} (${swapEval.winRate}%)` : t('pieSwapBtn');
+    }
 
     // Resume AI button when reviewing history in Solo AI mode
     const showResumeAi = mode === 'ai' && !aiThinking && !cur.over &&
@@ -643,22 +658,32 @@
 
     // Mode-specific bars
     playBar.hidden = (mode === 'setup' || mode === 'study');
-    setupBar.hidden = (mode !== 'setup');
+    setupBar.hidden = (mode === 'setup');
     studyBar.hidden = (mode !== 'study');
     levelSelect.hidden = (mode !== 'ai');
 
-    // Online badges
+    // Online badges & opponent assist disclosure bar
     const isOnline = mode === 'online' || mode === 'spectate';
     pvpRoomBadge.hidden = !isOnline;
     if (isOnline) {
       pvpRoomBadge.textContent = `#${pvpRoomCode}` + (pvpSpectators > 0 ? ` 👁${pvpSpectators}` : '');
     }
     pvpRulesBtn.hidden = (mode !== 'online');
+    if (isOnline && pvpRules && pvpRules.assist && pvpRules.assist !== 'off') {
+      const assistKeyMap = { both: 'assistBoth', red: 'assistRed', blue: 'assistBlue' };
+      const labelKey = assistKeyMap[pvpRules.assist] || 'assistBoth';
+      pvpOppAssistBar.textContent = `${t('assistLabel')}: ${t(labelKey)}`;
+      pvpOppAssistBar.hidden = false;
+    } else {
+      pvpOppAssistBar.hidden = true;
+      pvpOppAssistBar.textContent = '';
+    }
 
     // Action button states
     undoBtn.disabled = aiThinking || mode === 'spectate' || state.moves.length === 0;
     redoBtn.disabled = aiThinking || mode === 'spectate' || mode === 'online' || state.redoStack.length === 0;
-    swapBtn.disabled = aiThinking || mode === 'spectate' || mode === 'online';
+    swapBtn.hidden = (mode !== 'ai');
+    swapBtn.disabled = aiThinking || mode !== 'ai';
     evalBtn.disabled = !canUseEval();
     evalBtn.setAttribute('aria-pressed', showEval ? 'true' : 'false');
     $('studyEvalBtn').setAttribute('aria-pressed', showEval ? 'true' : 'false');
@@ -802,7 +827,10 @@
     if (mode === 'online') {
       if (!pvpConnected || state.over || state.turn !== effectivePvpSide()) return;
     }
-    if (mode === 'ai' && viewPly === null && state.turn !== effectiveHumanSide()) return;
+    if (mode === 'ai' && viewPly === null && state.turn !== effectiveHumanSide()) {
+      if (!state.over && reviewPaused) showToast(t('resumeAiFromHere'), resumeAiBtn);
+      return;
+    }
 
     const cur = activeBoardState();
     if (cur.over || cur.board[idx] !== Eng.EMPTY) return;
@@ -822,8 +850,8 @@
     studyItem = item;
     mode = 'study';
     studyIdx = 0;
-    studyGuess = false;
-    $('studyStatus').textContent = '';
+    studyGuess = (item.category === 'puzzle');
+    $('studyStatus').textContent = studyGuess ? t('guessPrompt') : '';
 
     const base = item.setup
       ? Eng.decodePosition(item.setup)
@@ -951,12 +979,23 @@
   function closePvp() {
     if (pvpSession) { pvpSession.close(); pvpSession = null; }
     pvpConnected = false;
+    pvpConnState = 'idle';
+    pvpErrorMsg = '';
     pvpRole = null;
     pvpPendingConsent = null;
     pvpConsentBanner.hidden = true;
     pvpDrawResignBar.hidden = true;
     pvpOppAssistBar.hidden = true;
+    pvpOppAssistBar.textContent = '';
     $('pvpActiveBox').hidden = true;
+  }
+
+  function pvpErrorText(reason) {
+    if (reason === 'roomNotFound') return t('pvpErrRoomNotFound');
+    if (reason === 'roomTaken') return t('pvpErrRoomTaken');
+    if (reason === 'invalidCode') return t('pvpErrInvalidCode');
+    if (reason === 'unsupported') return t('pvpErrUnsupported');
+    return t('pvpErrNetwork');
   }
 
   function broadcastSpectatorState() {
@@ -976,6 +1015,8 @@
     pvpMySide = role === 'host' ? Eng.RED : Eng.BLUE;
     mode = role === 'spectator' ? 'spectate' : 'online';
     pvpConnected = false;
+    pvpConnState = 'signaling';
+    pvpErrorMsg = '';
 
     const size = Number($('pvpSizeSelect').value) || 11;
     pvpRules = PvP.normalizeRules({ undo: 'consent', assist: $('pvpAssistSelect').value || 'off', assistCap: 4 });
@@ -985,14 +1026,24 @@
     }
 
     $('pvpActiveBox').hidden = false;
-    $('pvpStatusLine').textContent = t('pvpWaiting');
+    $('pvpStatusLine').textContent = t('pvpConnecting');
     const roomUrl = `${CFG.publicUrl}?room=${encodeURIComponent(code)}`;
     renderQrSvg($('pvpQrBox'), roomUrl);
 
     pvpSession = PvP.openSession(role, CFG.id, code, {
-      onStatus(stCode) {
-        if (stCode === 'connected') {
+      onStatus(stCode, detail) {
+        if (stCode === 'signaling' || stCode === 'connecting') {
+          pvpConnState = stCode;
+          pvpErrorMsg = '';
+          $('pvpStatusLine').textContent = t('pvpConnecting');
+        } else if (stCode === 'waiting') {
+          pvpConnState = 'waiting';
+          pvpErrorMsg = '';
+          $('pvpStatusLine').textContent = t('pvpWaiting');
+        } else if (stCode === 'connected') {
+          pvpConnState = 'connected';
           pvpConnected = true;
+          pvpErrorMsg = '';
           $('pvpStatusLine').textContent = t('pvpConnected');
           if (role === 'host') {
             pvpSession.send({ type: 'hello', pos: Eng.encodePosition(state), rules: pvpRules });
@@ -1000,8 +1051,15 @@
           }
           if ($('pvpDialog').open) $('pvpDialog').close();
         } else if (stCode === 'disconnected' || stCode === 'closed') {
+          pvpConnState = 'disconnected';
           pvpConnected = false;
           $('pvpStatusLine').textContent = t('pvpDisconnected');
+        } else if (stCode === 'error') {
+          pvpConnState = 'error';
+          pvpConnected = false;
+          pvpErrorMsg = pvpErrorText(detail);
+          $('pvpStatusLine').textContent = pvpErrorMsg;
+          showToast(pvpErrorMsg);
         }
         renderAll();
       },
@@ -1031,24 +1089,17 @@
           Eng.resign(state, Eng.opponent(effectivePvpSide()));
           broadcastSpectatorState();
           renderAll();
-        } else if (msg.type === 'request' && (msg.action === 'undo' || msg.action === 'draw' || msg.action === 'assist')) {
+        } else if (msg.type === 'request' && (msg.action === 'undo' || msg.action === 'draw')) {
           pvpPendingConsent = msg;
           pvpConsentText.textContent = msg.action === 'undo'
             ? t('pvpConsentUndo')
-            : msg.action === 'draw'
-              ? t('pvpConsentDraw')
-              : t('pvpConsentAssist');
+            : t('pvpConsentDraw');
           pvpConsentBanner.hidden = false;
         } else if (msg.type === 'response') {
           pvpConsentBanner.hidden = true;
           if (msg.accepted) {
             if (msg.action === 'undo') { Eng.undoMove(state); renderAll(); }
             else if (msg.action === 'draw') { Eng.agreeDraw(state); broadcastSpectatorState(); renderAll(); }
-            else if (msg.action === 'assist' && msg.rules) {
-              pvpRules = PvP.normalizeRules(msg.rules);
-              if ($('pvpDialog').open) $('pvpDialog').close();
-              renderAll();
-            }
           }
         }
       }
@@ -1231,17 +1282,20 @@
       if (aiThinking || state.redoStack.length === 0) return;
       viewPly = null;
       Eng.redoMove(state);
+      if (mode === 'ai' && state.redoStack.length > 0 && state.turn !== effectiveHumanSide()) {
+        Eng.redoMove(state);
+      }
       saveLocalState();
       computeEvalIfNeeded();
       renderAll();
     });
 
     swapBtn.addEventListener('click', () => {
-      if (aiThinking || mode === 'online' || mode === 'spectate') return;
+      if (aiThinking || mode !== 'ai') return;
       humanSide = Eng.opponent(humanSide);
       reviewPaused = false;
       saveLocalState();
-      if (mode === 'ai' && !state.over && state.turn !== effectiveHumanSide()) {
+      if (!state.over && state.turn !== effectiveHumanSide()) {
         scheduleAiMove();
       }
       renderAll();
@@ -1541,10 +1595,9 @@
       const req = pvpPendingConsent;
       pvpPendingConsent = null;
       pvpConsentBanner.hidden = true;
-      pvpSession.send({ type: 'response', action: req.action, accepted: true, rules: req.rules });
+      pvpSession.send({ type: 'response', action: req.action, accepted: true });
       if (req.action === 'undo') Eng.undoMove(state);
       else if (req.action === 'draw') { Eng.agreeDraw(state); broadcastSpectatorState(); }
-      else if (req.action === 'assist' && req.rules) pvpRules = PvP.normalizeRules(req.rules);
       renderAll();
     });
     pvpDeclineBtn.addEventListener('click', () => {

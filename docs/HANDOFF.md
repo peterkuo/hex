@@ -11,7 +11,21 @@
 ## 檔案分工、資料保存、版本與快取機制
 - 核心模組：`engine.js`（Union-Find 連通＋Pie Rule＋盤面碼編解碼）、`ai.js`（MCTS+RAVE+2-Bridge+Two-Distance）、`classics.js`（開局／戰術／殘局題庫）、`pvp.js`（PeerJS P2P；已修正匯出 `openSession` 與觀戰端信令）、`qr.js`（`@paulmillr/qr` MIT）、`app.js`、`locales.js`（18 語系）、`config.js`、`site.js`（已修正 `canApplyUpdate` 殘留 `count`）。
 - 儲存與穩健性：`localStorage` 前綴 `hex.`，全面以 `try/catch` 安全包裝，狀態 JSON 帶 `schemaVersion: 1` 且讀到損毀資料自動降級清除；附全域 `error` / `unhandledrejection` 逃生出口（`#errorBanner`：重設設定／重新載入）。
-- 目前版本：`v002`（前版 `v001` 已封存至 `history/v001.html` 與 `history/index.json`）。
+- 目前版本：`v003`（前版 `v001` 已封存至 `history/v001.html` 與 `history/index.json`）。
+
+## 本次 REVIEW.md 關鍵 Bug 與 Top 3 修繕（`v002` → `v003`）
+- **P2P 錯誤與連線狀態補齊、清理孤兒／無效控件**：
+  - `app.js` `startPvp` 補接 `pvp.js` 的 `signaling` / `connecting` / `waiting` / `error`（`roomNotFound`、`roomTaken`、`invalidCode`、`unsupported`、`networkError`）並同步顯示至 `#pvpStatusLine`、`#statusText` 與 Top Layer Toast，修正 `?room=` / `?spectate=` 直連進入時無回饋的問題。
+  - 依 `pvpRules.assist` 實際顯示 `#pvpOppAssistBar` 電腦輔助資訊，並清理未接線的 `action === 'assist'` 殘碼。
+  - 將 `#pvpRulesBtn` 英文改為名實相符的 `Draw / Resign`（繁中 `平局／認輸`）；於非 Solo AI 模式（如 `Local` 雙人）隱藏無作用的 `#swapBtn`，並自動調整 `.move-slot` 為 2 欄對稱排版。
+- **打通殘局猜棋、Pie Rule 區分與前進對稱**：
+  - 進入 `category === 'puzzle'` 殘局題時預設開啟 `studyGuess = true` 並顯示提示，點開即可直接在棋盤猜著。
+  - 區分 `#pieSwapBtn`（`⇄ 派規則交換`）與 `#swapBtn`（`與電腦換邊`），開啟 `◎ 評估` 時將 `ev.swap` 勝率同步顯示於 `#pieSwapBtn` 上。
+  - 修正 Solo AI 模式下 `redoBtn` 僅前進 1 步卡在 AI 回合的問題，對齊 `undoBtn` 一次前進至人類回合；停在 AI 回合點擊棋盤時提供 Toast 引導。
+- **80/20 首屏瘦身與手機 11×11 棋格放大**：
+  - 將低頻 `#language` 與 `#evalSpeedSelect` 移入 `#helpDialog` 偏好設定區，精簡頂欄與操作列。
+  - 將 `computeBoardGeometry` 的 `padX / padY` 由 `40 / 38` 收斂為 `24 / 22`（同步微調座標標籤間距防裁切），並壓縮空 `#moveLog` 高度至 `40px`，釋放手機首屏空間。
+- **驗證與單檔重建**：重建 `offline.html`（`v003`），`tests/audit.test.mjs`、`tests/mutation.test.mjs`、`tools/verify.mjs`（23/23）、`stability-lint hex`（0 error / 0 warn）與 `stability-smoke hex`（5/5 gates）全數通過。
 
 ## 本次 R2 規範升級與 UI 打磨（`v001` → `v002`，對齊 `webapp-kit d6540e5`）
 - **四層 `docs/KNOWLEDGE.md`**：補齊願景／憲法／真人原話、技術真相與決策依據、核心決策與踩坑、近期收件區（≤ 150 行）。

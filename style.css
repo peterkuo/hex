@@ -387,13 +387,17 @@ button:active:not(:disabled) {
   box-shadow: var(--shadow-soft);
 }
 
+.move-log:empty {
+  min-height: 40px;
+}
+
 .move-log:empty::before {
   content: attr(data-empty);
   color: var(--muted);
   font-size: 0.82rem;
   width: 100%;
   text-align: center;
-  padding: 20px 6px;
+  padding: 4px 6px;
 }
 
 .move-chip {
@@ -430,8 +434,12 @@ button:active:not(:disabled) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.move-slot:has(#swapBtn[hidden]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .eval-slot {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: 1fr;
 }
 
 .end-slot {
@@ -626,6 +634,7 @@ dialog::backdrop {
 }
 
 .form-row select, .form-row input {
+  min-height: 40px;
   border: 1px solid var(--border);
   background: var(--bg);
   border-radius: 8px;
@@ -806,23 +815,18 @@ textarea {
   }
   .move-log {
     max-height: 112px;
-    min-height: 60px;
+    min-height: 40px;
   }
   .move-log:empty::before {
-    padding: 12px 6px;
+    padding: 4px 6px;
   }
   .top-controls {
     width: 100%;
     justify-content: flex-start;
   }
-  #language {
-    min-width: 6.8rem;
-    flex: 1 1 auto;
-    max-width: 140px;
-  }
   #levelSelect {
     flex: 1 1 auto;
-    max-width: 145px;
+    max-width: 168px;
   }
   .top-controls select,
   .top-controls button {
